@@ -10,32 +10,23 @@
 
   Names must match config/HardwareNames.java.
 
-  Wiring:
-    Control Hub   motors: 0 frontLeft, 1 frontRight, 2 motor2, 3 motor3
-                  servos: 0 transfer
-                  I2C bus 0: built-in IMU
-    Expansion Hub (RS485 address 2)
-                  motors: 0 backLeft, 1 backRight
+  Wiring (Control Hub only, no Expansion Hub):
+    motors: 0 backLeft, 1 frontLeft, 2 backRight, 3 frontRight
+    servos: 0 transfer
+    I2C bus 0: built-in IMU
 
-  Motors use the generic "Motor" type. Devices listed here that are not
-  physically plugged in are fine: the OpMode still runs.
+  motor2 / motor3 (shooter) are not wired yet, so they are not listed;
+  the OpMode skips them. Add them here once they are plugged in.
 -->
 <Robot type="FirstInspires-FTC">
     <LynxUsbDevice name="Control Hub Portal" serialNumber="(embedded)" parentModuleAddress="173">
-
-        <LynxModule name="Expansion Hub 2" port="2">
-            <Motor name="backLeft" port="0" />
-            <Motor name="backRight" port="1" />
-        </LynxModule>
-
         <LynxModule name="Control Hub" port="173">
-            <Motor name="frontLeft" port="0" />
-            <Motor name="frontRight" port="1" />
-            <Motor name="motor2" port="2" />
-            <Motor name="motor3" port="3" />
+            <Motor name="backLeft" port="0" />
+            <Motor name="frontLeft" port="1" />
+            <Motor name="backRight" port="2" />
+            <Motor name="frontRight" port="3" />
             <Servo name="transfer" port="0" />
             <ControlHubImuBHI260AP name="imu" port="0" bus="0" />
         </LynxModule>
-
     </LynxUsbDevice>
 </Robot>
