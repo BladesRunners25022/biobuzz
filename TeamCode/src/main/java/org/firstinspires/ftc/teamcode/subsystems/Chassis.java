@@ -146,8 +146,19 @@ public class Chassis {
         heading = 0.0;
     }
 
+    /** Number of the 4 drive motors found in the active configuration. */
+    public int getWheelCount() {
+        int n = 0;
+        for (CachingMotor m : wheels()) if (m.isPresent()) n++;
+        return n;
+    }
+
+    private CachingMotor[] wheels() {
+        return new CachingMotor[] { frontLeft, frontRight, backLeft, backRight };
+    }
+
     public void addMissingDevices(List<String> missing) {
-        for (CachingMotor m : new CachingMotor[] { frontLeft, frontRight, backLeft, backRight }) {
+        for (CachingMotor m : wheels()) {
             if (!m.isPresent()) missing.add(m.getName());
         }
         if (imu == null) missing.add(HardwareNames.IMU);
@@ -161,5 +172,13 @@ public class Chassis {
         } else {
             telemetry.addData("Drive", "ROBOT-centric");
         }
+        // Power the code is sending to each wheel. If these change with the sticks
+        // but the wheels don't turn, the problem is wiring/ports, not the code.
+        telemetry.addData("Wheels FL FR", "%s  %s", wheelText(frontLeft), wheelText(frontRight));
+        telemetry.addData("Wheels BL BR", "%s  %s", wheelText(backLeft), wheelText(backRight));
+    }
+
+    private static String wheelText(CachingMotor m) {
+        return m.isPresent() ? String.format("%+.2f", m.getPower()) : "MISSING";
     }
 }

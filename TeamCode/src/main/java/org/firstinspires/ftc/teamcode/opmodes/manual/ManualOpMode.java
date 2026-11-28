@@ -39,11 +39,17 @@ public class ManualOpMode extends LinearOpMode {
     public void runOpMode() {
         robot = new Robot(hardwareMap);
 
-        telemetry.addLine("Ready. Port 2 motor starts on Play.");
-        robot.addMissingDevicesTelemetry(telemetry);
-        telemetry.update();
-
-        waitForStart();
+        // INIT screen: full instructions + live check that gamepad 1 is seen
+        while (opModeInInit()) {
+            addDriveWarning();
+            robot.addMissingDevicesTelemetry(telemetry);
+            telemetry.addLine("Press ▶ to start. Port 2 motor starts ON.");
+            telemetry.addLine("Gamepad not responding? Hold START + A on it.");
+            addGamepadTelemetry();
+            telemetry.addLine();
+            addInstructions();
+            telemetry.update();
+        }
 
         robot.shooter.setMotor2On(true);
 
@@ -85,11 +91,39 @@ public class ManualOpMode extends LinearOpMode {
     }
 
     private void updateTelemetry() {
+        addDriveWarning();
         robot.addTelemetry(telemetry);
+        addGamepadTelemetry();
         telemetry.addLine();
-        telemetry.addLine("LS btn: robot  RS btn: field  Back: reset heading");
-        telemetry.addLine("B: shoot  LB: port 2  RB: port 3  A: stop");
-        telemetry.addLine("Dpad: power  Y: full  X: reverse  RT: analog");
+        addInstructions();
         telemetry.update();
+    }
+
+    /** Big warning when the drive motors are not in the active configuration. */
+    private void addDriveWarning() {
+        int wheels = robot.chassis.getWheelCount();
+        if (wheels < 4) {
+            telemetry.addLine("!!! ONLY " + wheels + "/4 DRIVE MOTORS FOUND !!!");
+            telemetry.addLine("Activate config 'biobuzz' (⋮ > Configure Robot)");
+            telemetry.addLine("or name motors frontLeft frontRight backLeft backRight");
+        }
+    }
+
+    /** Live stick values: if these stay at 0 when you move the sticks, the gamepad isn't assigned. */
+    private void addGamepadTelemetry() {
+        telemetry.addData("Gamepad 1 sticks", "fwd %+.2f  strafe %+.2f  turn %+.2f",
+                -gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
+    }
+
+    private void addInstructions() {
+        telemetry.addLine("--- DRIVING ---");
+        telemetry.addLine("Left stick: drive + strafe   Right stick: turn");
+        telemetry.addLine("L-stick click: robot-centric");
+        telemetry.addLine("R-stick click: field-centric");
+        telemetry.addLine("Back/Share: reset heading (field-centric forward)");
+        telemetry.addLine("--- SHOOTER ---");
+        telemetry.addLine("B: shoot   LB: port 2 on/off   RB: port 3 on/off");
+        telemetry.addLine("A: stop motors   Y: full power   X: reverse");
+        telemetry.addLine("D-pad up/down: ±5%   right/left: ±25%   RT: analog");
     }
 }
