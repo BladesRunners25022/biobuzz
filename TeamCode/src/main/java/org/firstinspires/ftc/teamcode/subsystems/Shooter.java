@@ -10,12 +10,15 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.config.HardwareNames;
 import org.firstinspires.ftc.teamcode.util.CachingMotor;
 
+import java.util.List;
+
 /**
  * Shooter: port 2 motor (flywheel), port 3 motor, and the transfer servo that
  * pushes balls into the flywheel.
  *
  * Call {@link #update()} once every loop; it applies motor power and runs the
  * shot sequence without blocking the rest of the robot.
+ * Any missing device is skipped; the rest keeps working.
  */
 public class Shooter {
 
@@ -31,7 +34,7 @@ public class Shooter {
 
     private final CachingMotor motor2;
     private final CachingMotor motor3;
-    private final Servo transfer;
+    private final Servo transfer; // null when not in the configuration
     private final ElapsedTime shotTimer = new ElapsedTime();
 
     private double power = 1.0;         // set power shared by both motors (0..1)
@@ -44,8 +47,8 @@ public class Shooter {
     public Shooter(HardwareMap hardwareMap) {
         motor2 = new CachingMotor(hardwareMap, HardwareNames.MOTOR_2, DcMotorSimple.Direction.FORWARD);
         motor3 = new CachingMotor(hardwareMap, HardwareNames.MOTOR_3, DcMotorSimple.Direction.FORWARD);
-        transfer = hardwareMap.get(Servo.class, HardwareNames.TRANSFER);
-        transfer.setPosition(TRANSFER_REST);
+        transfer = hardwareMap.tryGet(Servo.class, HardwareNames.TRANSFER);
+        setTransfer(TRANSFER_REST);
     }
 
     // ------------------------------------------------------------------ shooting
@@ -79,7 +82,7 @@ public class Shooter {
                 break;
             case PUSHING:
                 if (t >= TRANSFER_PUSH_TIME) {
-                    transfer.setPosition(TRANSFER_REST);
+                    setTransfer(TRANSFER_REST);
                     setShotState(ShotState.RETURNING);
                 }
                 break;
@@ -96,8 +99,12 @@ public class Shooter {
     }
 
     private void startPush() {
-        transfer.setPosition(TRANSFER_PUSH);
+        setTransfer(TRANSFER_PUSH);
         setShotState(ShotState.PUSHING);
+    }
+
+    private void setTransfer(double position) {
+        if (transfer != null) transfer.setPosition(position);
     }
 
     private void setShotState(ShotState state) {
@@ -130,7 +137,7 @@ public class Shooter {
         motor2On = false;
         motor3On = false;
         if (isShooting()) {
-            transfer.setPosition(TRANSFER_REST);
+            setTransfer(TRANSFER_REST);
             shotState = ShotState.IDLE;
         }
     }
@@ -143,6 +150,12 @@ public class Shooter {
     }
 
     // ------------------------------------------------------------------ telemetry
+
+    public void addMissingDevices(List<String> missing) {
+        if (!motor2.isPresent()) missing.add(motor2.getName());
+        if (!motor3.isPresent()) missing.add(motor3.getName());
+        if (transfer == null)    missing.add(HardwareNames.TRANSFER);
+    }
 
     public void addTelemetry(Telemetry telemetry) {
         telemetry.addData("Port 2 / Port 3", "%s / %s", motor2On ? "ON" : "off", motor3On ? "ON" : "off");

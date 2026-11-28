@@ -1,0 +1,41 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<!--
+  Robot configuration "biobuzz".
+
+  Because this file is in TeamCode/src/main/res/xml, it ships inside the app:
+  after installing, it shows up on the Driver Station under
+  ⋮ > Configure Robot, ready to activate (read-only; use "Edit" > "Save as" to change it).
+  It can also be copied straight to the hub with:
+    adb push TeamCode/src/main/res/xml/biobuzz.xml /sdcard/FIRST/biobuzz.xml
+
+  Names must match config/HardwareNames.java.
+
+  Wiring:
+    Control Hub   motors: 0 frontLeft, 1 frontRight, 2 motor2, 3 motor3
+                  servos: 0 transfer
+                  I2C bus 0: built-in IMU
+    Expansion Hub (RS485 address 2)
+                  motors: 0 backLeft, 1 backRight
+
+  Motors use the generic "Motor" type. Devices listed here that are not
+  physically plugged in are fine: the OpMode still runs.
+-->
+<Robot type="FirstInspires-FTC">
+    <LynxUsbDevice name="Control Hub Portal" serialNumber="(embedded)" parentModuleAddress="173">
+
+        <LynxModule name="Expansion Hub 2" port="2">
+            <Motor name="backLeft" port="0" />
+            <Motor name="backRight" port="1" />
+        </LynxModule>
+
+        <LynxModule name="Control Hub" port="173">
+            <Motor name="frontLeft" port="0" />
+            <Motor name="frontRight" port="1" />
+            <Motor name="motor2" port="2" />
+            <Motor name="motor3" port="3" />
+            <Servo name="transfer" port="0" />
+            <ControlHubImuBHI260AP name="imu" port="0" bus="0" />
+        </LynxModule>
+
+    </LynxUsbDevice>
+</Robot>

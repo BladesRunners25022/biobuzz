@@ -10,8 +10,12 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.teamcode.config.HardwareNames;
 import org.firstinspires.ftc.teamcode.util.CachingMotor;
 
+import java.util.List;
+
 /**
  * Mecanum drivetrain with robot-centric and field-centric driving.
+ * Any missing motor is skipped; without an IMU, field-centric is unavailable
+ * and the chassis stays robot-centric.
  */
 public class Chassis {
 
@@ -30,7 +34,7 @@ public class Chassis {
     private final CachingMotor frontRight;
     private final CachingMotor backLeft;
     private final CachingMotor backRight;
-    private final IMU imu;
+    private final IMU imu; // null when missing or failed to start
 
     private DriveMode mode = DriveMode.ROBOT_CENTRIC;
     private double heading = 0.0; // radians, refreshed in update() only when field-centric
@@ -41,9 +45,25 @@ public class Chassis {
         frontRight = new CachingMotor(hardwareMap, HardwareNames.FRONT_RIGHT, DcMotorSimple.Direction.FORWARD);
         backRight  = new CachingMotor(hardwareMap, HardwareNames.BACK_RIGHT,  DcMotorSimple.Direction.FORWARD);
 
-        imu = hardwareMap.get(IMU.class, HardwareNames.IMU);
-        imu.initialize(new IMU.Parameters(new RevHubOrientationOnRobot(HUB_LOGO, HUB_USB)));
-        imu.resetYaw();
+        imu = initImu(hardwareMap);
+    }
+
+    private static IMU initImu(HardwareMap hardwareMap) {
+        IMU imu = hardwareMap.tryGet(IMU.class, HardwareNames.IMU);
+        if (imu == null) return null;
+        try {
+            if (!imu.initialize(new IMU.Parameters(new RevHubOrientationOnRobot(HUB_LOGO, HUB_USB)))) {
+                return null;
+            }
+            imu.resetYaw();
+            return imu;
+        } catch (RuntimeException e) {
+            return null; // wrong IMU type in the configuration, etc.
+        }
+    }
+
+    public boolean hasImu() {
+        return imu != null;
     }
 
     /**
@@ -52,8 +72,12 @@ public class Chassis {
      */
     public void update() {
         if (mode == DriveMode.FIELD_CENTRIC) {
-            heading = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
+            heading = readHeading();
         }
+    }
+
+    private double readHeading() {
+        return imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
     }
 
     /**
@@ -102,10 +126,11 @@ public class Chassis {
         backRight.setPower(0);
     }
 
+    /** Field-centric is ignored when there is no IMU. */
     public void setMode(DriveMode mode) {
-        if (mode == DriveMode.FIELD_CENTRIC && this.mode != mode) {
-            // Get a fresh heading right away instead of using a stale one
-            heading = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
+        if (mode == DriveMode.FIELD_CENTRIC) {
+            if (imu == null) return;
+            if (this.mode != mode) heading = readHeading(); // fresh heading, not a stale one
         }
         this.mode = mode;
     }
@@ -116,12 +141,22 @@ public class Chassis {
 
     /** Makes the direction the robot faces right now the new "forward" for field-centric. */
     public void resetHeading() {
+        if (imu == null) return;
         imu.resetYaw();
         heading = 0.0;
     }
 
+    public void addMissingDevices(List<String> missing) {
+        for (CachingMotor m : new CachingMotor[] { frontLeft, frontRight, backLeft, backRight }) {
+            if (!m.isPresent()) missing.add(m.getName());
+        }
+        if (imu == null) missing.add(HardwareNames.IMU);
+    }
+
     public void addTelemetry(Telemetry telemetry) {
-        if (mode == DriveMode.FIELD_CENTRIC) {
+        if (imu == null) {
+            telemetry.addData("Drive", "ROBOT-centric  (no IMU: field-centric off)");
+        } else if (mode == DriveMode.FIELD_CENTRIC) {
             telemetry.addData("Drive", "FIELD-centric  (heading %.1f°)", Math.toDegrees(heading));
         } else {
             telemetry.addData("Drive", "ROBOT-centric");

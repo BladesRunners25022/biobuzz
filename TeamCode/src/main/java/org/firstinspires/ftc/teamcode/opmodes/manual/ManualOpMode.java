@@ -40,6 +40,7 @@ public class ManualOpMode extends LinearOpMode {
         robot = new Robot(hardwareMap);
 
         telemetry.addLine("Ready. Port 2 motor starts on Play.");
+        robot.addMissingDevicesTelemetry(telemetry);
         telemetry.update();
 
         waitForStart();
