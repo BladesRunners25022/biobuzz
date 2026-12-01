@@ -20,3 +20,4 @@ public final class HardwareNames {
     public static final String MOTOR_3  = "motor3";   // (not wired yet)
     public static final String TRANSFER = "transfer"; // servo that pushes balls in
 }
+//coucou
