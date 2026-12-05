@@ -48,7 +48,8 @@ public class Robot {
     public void addMissingDevicesTelemetry(Telemetry telemetry) {
         if (!missingDevices.isEmpty()) {
             // TextUtils.join, not String.join: the Control Hub runs Android 7 (API 25)
-            telemetry.addData("Not configured (skipped)", TextUtils.join(", ", missingDevices));
+            telemetry.addData("DISCONNECTED (not in config, skipped)", TextUtils.join(", ", missingDevices));
+            telemetry.addLine("Everything else still runs (OK when testing without the robot).");
         }
     }
 

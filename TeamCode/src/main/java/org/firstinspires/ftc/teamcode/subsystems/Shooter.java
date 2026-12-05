@@ -8,116 +8,125 @@ import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.config.HardwareNames;
+import org.firstinspires.ftc.teamcode.config.ShooterConfig;
 import org.firstinspires.ftc.teamcode.util.CachingMotor;
 
 import java.util.List;
 
 /**
- * Shooter: port 2 motor (flywheel), port 3 motor, and the transfer servo that
- * pushes balls into the flywheel.
+ * Shooter: the flywheel motor and two servos.
+ *  - flywheel (Control Hub motor 0): on / off
+ *  - transfer (Control Hub servo 0): opens to push the balls into the flywheel,
+ *    stays open until they have all gone past, then closes by itself
+ *  - pollenPusher (Expansion Hub servo 0): up / down toggle
  *
- * Call {@link #update()} once every loop; it applies motor power and runs the
- * shot sequence without blocking the rest of the robot.
+ * Positions and timings live in {@link ShooterConfig} (editable live from Panels).
+ *
+ * Call {@link #update()} once every loop; it applies the motor power and servo
+ * positions and runs the transfer timing without blocking the rest of the robot.
  * Any missing device is skipped; the rest keeps working.
  */
 public class Shooter {
 
-    // ---- Tune these for your mechanism ----
-    private static final double TRANSFER_REST = 0.0;        // servo position when idle
-    private static final double TRANSFER_PUSH = 0.5;        // servo position that pushes a ball in
-    private static final double TRANSFER_PUSH_TIME = 0.4;   // seconds the servo stays pushed
-    private static final double TRANSFER_RETURN_TIME = 0.3; // seconds to get back before the next shot
-    private static final double SPIN_UP_TIME = 1.0;         // seconds to wait if the flywheel was off
+    // ---- Tune for your mechanism ----
+    private static final DcMotorSimple.Direction FLYWHEEL_DIRECTION = DcMotorSimple.Direction.FORWARD;
     private static final double TRIGGER_DEADZONE = 0.05;
 
-    private enum ShotState { IDLE, SPINNING_UP, PUSHING, RETURNING }
+    private enum TransferState { CLOSED, OPEN, RETURNING }
 
-    private final CachingMotor motor2;
-    private final CachingMotor motor3;
+    private final CachingMotor flywheel;
     private final Servo transfer; // null when not in the configuration
-    private final ElapsedTime shotTimer = new ElapsedTime();
+    private final Servo pollenPusher; // null when not in the configuration
+    private final ElapsedTime transferTimer = new ElapsedTime();
 
-    private double power = 1.0;         // set power shared by both motors (0..1)
+    private double power = ShooterConfig.FLYWHEEL_POWER; // set flywheel power (0..1)
     private double overridePower = 0.0; // analog override from the trigger, 0 = none
     private boolean reversed = false;
-    private boolean motor2On = false;
-    private boolean motor3On = false;
-    private ShotState shotState = ShotState.IDLE;
+    private boolean flywheelOn = false;
+    private boolean pollenPusherUp = false;
+    private TransferState transferState = TransferState.CLOSED;
+
+    // Last position sent to each servo: only send when it changes (each write costs loop time)
+    private double transferSent = Double.NaN;
+    private double pollenPusherSent = Double.NaN;
 
     public Shooter(HardwareMap hardwareMap) {
-        motor2 = new CachingMotor(hardwareMap, HardwareNames.MOTOR_2, DcMotorSimple.Direction.FORWARD);
-        motor3 = new CachingMotor(hardwareMap, HardwareNames.MOTOR_3, DcMotorSimple.Direction.FORWARD);
+        flywheel = new CachingMotor(hardwareMap, HardwareNames.FLYWHEEL, FLYWHEEL_DIRECTION);
         transfer = hardwareMap.tryGet(Servo.class, HardwareNames.TRANSFER);
-        setTransfer(TRANSFER_REST);
+        pollenPusher = hardwareMap.tryGet(Servo.class, HardwareNames.POLLEN_PUSHER);
+        applyServos(); // move both servos to their start positions (closed / down)
     }
 
-    // ------------------------------------------------------------------ shooting
-
-    /**
-     * Fires one ball: turns the flywheel on and waits for spin-up if it was off,
-     * pushes the ball in with the transfer, then brings the servo back.
-     * Ignored while a shot is already in progress.
-     */
-    public void shoot() {
-        if (isShooting()) return;
-
-        if (motor2On) {
-            startPush();
-        } else {
-            motor2On = true;
-            setShotState(ShotState.SPINNING_UP);
-        }
-    }
-
-    public boolean isShooting() {
-        return shotState != ShotState.IDLE;
-    }
-
-    /** Runs the shot sequence and applies motor power. Call once per loop. */
+    /** Runs the transfer timing and applies motor power and servo positions. Call once per loop. */
     public void update() {
-        double t = shotTimer.seconds();
-        switch (shotState) {
-            case SPINNING_UP:
-                if (t >= SPIN_UP_TIME) startPush();
-                break;
-            case PUSHING:
-                if (t >= TRANSFER_PUSH_TIME) {
-                    setTransfer(TRANSFER_REST);
-                    setShotState(ShotState.RETURNING);
-                }
+        double t = transferTimer.seconds();
+        switch (transferState) {
+            case OPEN:
+                if (t >= ShooterConfig.TRANSFER_OPEN_TIME) setTransferState(TransferState.RETURNING);
                 break;
             case RETURNING:
-                if (t >= TRANSFER_RETURN_TIME) setShotState(ShotState.IDLE);
+                if (t >= ShooterConfig.TRANSFER_RETURN_TIME) setTransferState(TransferState.CLOSED);
                 break;
             default:
                 break;
         }
 
-        double applied = getAppliedPower();
-        motor2.setPower(motor2On ? applied : 0.0);
-        motor3.setPower(motor3On ? applied : 0.0);
+        flywheel.setPower(flywheelOn ? getAppliedPower() : 0.0);
+        applyServos();
     }
 
-    private void startPush() {
-        setTransfer(TRANSFER_PUSH);
-        setShotState(ShotState.PUSHING);
+    /**
+     * Sends the servo positions. They are re-read from ShooterConfig every loop,
+     * so a value changed in Panels moves the servo right away.
+     */
+    private void applyServos() {
+        double transferTarget = transferState == TransferState.OPEN
+                ? ShooterConfig.TRANSFER_OPEN : ShooterConfig.TRANSFER_CLOSED;
+        double pollenPusherTarget = pollenPusherUp ? ShooterConfig.POLLEN_PUSHER_UP : ShooterConfig.POLLEN_PUSHER_DOWN;
+
+        if (transfer != null && transferTarget != transferSent) {
+            transfer.setPosition(transferTarget);
+            transferSent = transferTarget;
+        }
+        if (pollenPusher != null && pollenPusherTarget != pollenPusherSent) {
+            pollenPusher.setPosition(pollenPusherTarget);
+            pollenPusherSent = pollenPusherTarget;
+        }
     }
 
-    private void setTransfer(double position) {
-        if (transfer != null) transfer.setPosition(position);
+    // ------------------------------------------------------------------ transfer
+
+    /**
+     * Opens the transfer to push the balls into the flywheel. It stays open for
+     * TRANSFER_OPEN_TIME so every ball gets past, then closes by itself.
+     * Ignored while the transfer is already open or returning.
+     */
+    public void feed() {
+        if (isFeeding()) return;
+        setTransferState(TransferState.OPEN);
     }
 
-    private void setShotState(ShotState state) {
-        shotState = state;
-        shotTimer.reset();
+    public boolean isFeeding() {
+        return transferState != TransferState.CLOSED;
     }
 
-    // ------------------------------------------------------------------ motors
+    private void setTransferState(TransferState state) {
+        transferState = state;
+        transferTimer.reset();
+    }
 
-    public void setMotor2On(boolean on) { motor2On = on; }
-    public void toggleMotor2()          { motor2On = !motor2On; }
-    public void toggleMotor3()          { motor3On = !motor3On; }
-    public void toggleReversed()        { reversed = !reversed; }
+    // ------------------------------------------------------------------ pollen pusher
+
+    /** Up if it was down, down if it was up. */
+    public void togglePollenPusher()     { pollenPusherUp = !pollenPusherUp; }
+    public boolean isPollenPusherUp()    { return pollenPusherUp; }
+
+    // ------------------------------------------------------------------ flywheel
+
+    public void setFlywheelOn(boolean on) { flywheelOn = on; }
+    public void toggleFlywheel()          { flywheelOn = !flywheelOn; }
+    public boolean isFlywheelOn()         { return flywheelOn; }
+    public void toggleReversed()          { reversed = !reversed; }
 
     public void setPower(double power)    { this.power = Range.clip(power, 0.0, 1.0); }
     public void changePower(double delta) { setPower(power + delta); }
@@ -132,37 +141,46 @@ public class Shooter {
         return reversed ? -applied : applied;
     }
 
-    /** Stops both motors and cancels any shot in progress. */
+    /** Stops the flywheel and closes the transfer. The pollen pusher stays where it is. */
     public void stopAll() {
-        motor2On = false;
-        motor3On = false;
-        if (isShooting()) {
-            setTransfer(TRANSFER_REST);
-            shotState = ShotState.IDLE;
-        }
+        flywheelOn = false;
+        transferState = TransferState.CLOSED;
     }
 
     /** Turns everything off immediately. Call when the OpMode ends. */
     public void shutdown() {
         stopAll();
-        motor2.setPower(0);
-        motor3.setPower(0);
+        flywheel.setPower(0);
+        applyServos();
     }
 
     // ------------------------------------------------------------------ telemetry
 
     public void addMissingDevices(List<String> missing) {
-        if (!motor2.isPresent()) missing.add(motor2.getName());
-        if (!motor3.isPresent()) missing.add(motor3.getName());
-        if (transfer == null)    missing.add(HardwareNames.TRANSFER);
+        if (!flywheel.isPresent()) missing.add(flywheel.getName());
+        if (transfer == null)      missing.add(HardwareNames.TRANSFER);
+        if (pollenPusher == null)          missing.add(HardwareNames.POLLEN_PUSHER);
     }
 
     public void addTelemetry(Telemetry telemetry) {
-        telemetry.addData("Port 2 / Port 3", "%s / %s", motor2On ? "ON" : "off", motor3On ? "ON" : "off");
-        telemetry.addData("Shot", shotState);
+        telemetry.addData("Flywheel", flywheelOn ? "ON" : "off");
         telemetry.addData("Power", "set %.2f  applied %.2f%s%s",
                 power, getAppliedPower(),
                 overridePower > 0 ? "  [trigger]" : "",
                 reversed ? "  [REVERSE]" : "");
+        telemetry.addData("Transfer", transferText());
+        telemetry.addData("Pollen pusher", pollenPusherUp ? "UP" : "down");
+    }
+
+    private String transferText() {
+        switch (transferState) {
+            case OPEN:
+                return String.format("OPEN (closes in %.1f s)",
+                        Math.max(0, ShooterConfig.TRANSFER_OPEN_TIME - transferTimer.seconds()));
+            case RETURNING:
+                return "closing";
+            default:
+                return "closed";
+        }
     }
 }

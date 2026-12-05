@@ -10,23 +10,31 @@
 
   Names must match config/HardwareNames.java.
 
-  Wiring (Control Hub only, no Expansion Hub):
-    motors: 0 backLeft, 1 frontLeft, 2 backRight, 3 frontRight
-    servos: 0 transfer
-    I2C bus 0: built-in IMU
+  Wiring:
+    Control Hub   motors: 0 flywheel, 2 frontLeft, 3 backLeft
+                  servos: 0 transfer
+                  I2C bus 0: built-in IMU
+                  I2C bus 2: HuskyLens camera
+    Expansion Hub motors: 0 frontRight, 1 backRight
+                  servos: 0 pollenPusher
 
-  motor2 / motor3 (shooter) are not wired yet, so they are not listed;
-  the OpMode skips them. Add them here once they are plugged in.
+  The Expansion Hub is expected at the default address 2. If yours has a
+  different address, change port="2" below to match.
 -->
 <Robot type="FirstInspires-FTC">
     <LynxUsbDevice name="Control Hub Portal" serialNumber="(embedded)" parentModuleAddress="173">
+        <LynxModule name="Expansion Hub 2" port="2">
+            <Motor name="frontRight" port="0" />
+            <Motor name="backRight" port="1" />
+            <Servo name="pollenPusher" port="0" />
+        </LynxModule>
         <LynxModule name="Control Hub" port="173">
-            <Motor name="backLeft" port="0" />
-            <Motor name="frontLeft" port="1" />
-            <Motor name="backRight" port="2" />
-            <Motor name="frontRight" port="3" />
+            <Motor name="flywheel" port="0" />
+            <Motor name="frontLeft" port="2" />
+            <Motor name="backLeft" port="3" />
             <Servo name="transfer" port="0" />
             <ControlHubImuBHI260AP name="imu" port="0" bus="0" />
+            <HuskyLens name="huskylens" port="0" bus="2" />
         </LynxModule>
     </LynxUsbDevice>
 </Robot>

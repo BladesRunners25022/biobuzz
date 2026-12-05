@@ -8,16 +8,18 @@ public final class HardwareNames {
 
     private HardwareNames() {}
 
-    // Chassis (mecanum) — all on the Control Hub
-    public static final String BACK_LEFT   = "backLeft";   // port 0
-    public static final String FRONT_LEFT  = "frontLeft";  // port 1
-    public static final String BACK_RIGHT  = "backRight";  // port 2
-    public static final String FRONT_RIGHT = "frontRight"; // port 3
+    // Chassis (mecanum)
+    public static final String FRONT_LEFT  = "frontLeft";  // Control Hub port 2
+    public static final String BACK_LEFT   = "backLeft";   // Control Hub port 3
+    public static final String FRONT_RIGHT = "frontRight"; // Expansion Hub port 0
+    public static final String BACK_RIGHT  = "backRight";  // Expansion Hub port 1
     public static final String IMU         = "imu";
 
     // Shooter
-    public static final String MOTOR_2  = "motor2";   // flywheel (not wired yet)
-    public static final String MOTOR_3  = "motor3";   // (not wired yet)
-    public static final String TRANSFER = "transfer"; // servo that pushes balls in
+    public static final String FLYWHEEL = "flywheel"; // Control Hub motor port 0
+    public static final String TRANSFER = "transfer"; // Control Hub servo port 0, pushes balls into the flywheel
+    public static final String POLLEN_PUSHER = "pollenPusher"; // Expansion Hub servo port 0, up / down
+
+    // Vision
+    public static final String HUSKYLENS = "huskylens"; // Control Hub I2C bus 2
 }
-//coucou

@@ -27,6 +27,13 @@ public class Chassis {
             RevHubOrientationOnRobot.LogoFacingDirection.UP;
     private static final RevHubOrientationOnRobot.UsbFacingDirection HUB_USB =
             RevHubOrientationOnRobot.UsbFacingDirection.FORWARD;
+    // Motor directions: set so every wheel rolls FORWARD on positive power.
+    // Check with the Wheel Test OpMode; if a wheel rolls backward, flip it here.
+    // (Wheel Test uses these same values.)
+    public static final DcMotorSimple.Direction FRONT_LEFT_DIR  = DcMotorSimple.Direction.REVERSE; // Control Hub 2
+    public static final DcMotorSimple.Direction BACK_LEFT_DIR   = DcMotorSimple.Direction.FORWARD; // Control Hub 3
+    public static final DcMotorSimple.Direction FRONT_RIGHT_DIR = DcMotorSimple.Direction.REVERSE; // Expansion Hub 0
+    public static final DcMotorSimple.Direction BACK_RIGHT_DIR  = DcMotorSimple.Direction.REVERSE; // Expansion Hub 1
     // Mecanum wheels strafe a bit slower than they drive forward; this compensates.
     private static final double STRAFE_CORRECTION = 1.1;
 
@@ -40,10 +47,10 @@ public class Chassis {
     private double heading = 0.0; // radians, refreshed in update() only when field-centric
 
     public Chassis(HardwareMap hardwareMap) {
-        frontLeft  = new CachingMotor(hardwareMap, HardwareNames.FRONT_LEFT,  DcMotorSimple.Direction.REVERSE);
-        backLeft   = new CachingMotor(hardwareMap, HardwareNames.BACK_LEFT,   DcMotorSimple.Direction.REVERSE);
-        frontRight = new CachingMotor(hardwareMap, HardwareNames.FRONT_RIGHT, DcMotorSimple.Direction.FORWARD);
-        backRight  = new CachingMotor(hardwareMap, HardwareNames.BACK_RIGHT,  DcMotorSimple.Direction.FORWARD);
+        frontLeft  = new CachingMotor(hardwareMap, HardwareNames.FRONT_LEFT,  FRONT_LEFT_DIR);
+        backLeft   = new CachingMotor(hardwareMap, HardwareNames.BACK_LEFT,   BACK_LEFT_DIR);
+        frontRight = new CachingMotor(hardwareMap, HardwareNames.FRONT_RIGHT, FRONT_RIGHT_DIR);
+        backRight  = new CachingMotor(hardwareMap, HardwareNames.BACK_RIGHT,  BACK_RIGHT_DIR);
 
         imu = initImu(hardwareMap);
     }
@@ -179,6 +186,6 @@ public class Chassis {
     }
 
     private static String wheelText(CachingMotor m) {
-        return m.isPresent() ? String.format("%+.2f", m.getPower()) : "MISSING";
+        return m.isPresent() ? String.format("%+.2f", m.getPower()) : "DISCONNECTED";
     }
 }

@@ -2,9 +2,9 @@ package org.firstinspires.ftc.teamcode.opmodes.test;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import com.qualcomm.robotcore.hardware.DcMotorSimple;
 
 import org.firstinspires.ftc.teamcode.config.HardwareNames;
+import org.firstinspires.ftc.teamcode.subsystems.Chassis;
 import org.firstinspires.ftc.teamcode.util.CachingMotor;
 
 /**
@@ -25,10 +25,10 @@ public class WheelTest extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        CachingMotor frontLeft  = new CachingMotor(hardwareMap, HardwareNames.FRONT_LEFT,  DcMotorSimple.Direction.REVERSE);
-        CachingMotor backLeft   = new CachingMotor(hardwareMap, HardwareNames.BACK_LEFT,   DcMotorSimple.Direction.REVERSE);
-        CachingMotor frontRight = new CachingMotor(hardwareMap, HardwareNames.FRONT_RIGHT, DcMotorSimple.Direction.FORWARD);
-        CachingMotor backRight  = new CachingMotor(hardwareMap, HardwareNames.BACK_RIGHT,  DcMotorSimple.Direction.FORWARD);
+        CachingMotor frontLeft  = new CachingMotor(hardwareMap, HardwareNames.FRONT_LEFT,  Chassis.FRONT_LEFT_DIR);
+        CachingMotor backLeft   = new CachingMotor(hardwareMap, HardwareNames.BACK_LEFT,   Chassis.BACK_LEFT_DIR);
+        CachingMotor frontRight = new CachingMotor(hardwareMap, HardwareNames.FRONT_RIGHT, Chassis.FRONT_RIGHT_DIR);
+        CachingMotor backRight  = new CachingMotor(hardwareMap, HardwareNames.BACK_RIGHT,  Chassis.BACK_RIGHT_DIR);
 
         while (opModeInInit()) {
             telemetry.addLine("Put the robot on a block (wheels off the ground), then press ▶.");
@@ -55,7 +55,7 @@ public class WheelTest extends LinearOpMode {
     }
 
     private static String status(CachingMotor m, boolean pressed) {
-        if (!m.isPresent()) return "MISSING from config";
+        if (!m.isPresent()) return "DISCONNECTED (not in config)";
         return pressed ? "SPINNING" : "-";
     }
 }
